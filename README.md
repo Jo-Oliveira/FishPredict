@@ -1,95 +1,106 @@
-# FishPredict 🎣
+# Reponta 🎣
 
-O FishPredict diz-te **quando vale a pena ir pescar**. Dás-lhe uma espécie e as condições do momento (temperatura da água, vento, ondulação) e ele devolve um índice de 0 a 100%: quanto mais alto, mais as condições se parecem com aquilo que o peixe gosta.
+[![CI](https://github.com/Jo-Oliveira/Reponta/actions/workflows/ci.yml/badge.svg)](https://github.com/Jo-Oliveira/Reponta/actions/workflows/ci.yml)
 
-É um projeto pessoal e de estudo, feito em Python, focado na pesca desportiva em Portugal.
+**Vale a pena ir pescar hoje?** O Reponta compara as condições do mar e do tempo com as preferências de cada espécie e devolve um índice de 0 a 100%.
 
-[![CI](https://github.com/Jo-Oliveira/pesca-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Jo-Oliveira/pesca-app/actions)
+É o meu projeto final de licenciatura no ISTEC, pensado para pescadores lúdicos e desportivos de costa em Portugal. O objetivo é chegar a uma aplicação móvel. Para já, existe o motor de cálculo, em Python.
+
+> **Em desenvolvimento.** O índice ainda usa valores introduzidos no código, e não as condições reais do momento.
+
+## Estado do projeto
+
+| Funcionalidade | Estado |
+|---|---|
+| Nota de 0 a 100 por variável | ✅ Feito |
+| Índice por espécie, com pesos validados | ✅ Feito |
+| Testes e linter automáticos (CI) | ✅ Feito |
+| Índice com dados reais do tempo e do mar | 🚧 Em curso |
+| Maré, pressão atmosférica e hora do dia | ⏳ Planeado |
+| API (FastAPI), PostgreSQL e Docker | ⏳ Planeado |
+| Aplicação móvel (React Native) | ⏳ Planeado |
+| Identificação por fotografia e aviso de tamanho mínimo | ⏳ Planeado |
+| Espécies invasoras, eventos em grupo e receitas | ⏳ Planeado |
+
+O plano detalhado está no [backlog](docs/backlog.md).
 
 ## Como funciona
 
-Cada espécie tem um **intervalo ideal** para cada variável. O robalo, por exemplo, gosta de água entre 12 °C e 20 °C. O programa faz duas coisas:
+Cada espécie tem um intervalo ideal para cada variável. O robalo, por exemplo, está configurado para água entre 12 °C e 20 °C.
 
-1. **Dá uma nota de 0 a 100 a cada variável.** 100 se o valor está mesmo no meio do intervalo ideal, 0 se está no limite ou fora dele. Entre os dois, a nota desce de forma proporcional.
-2. **Junta as notas numa só**, com uma média ponderada: há variáveis que pesam mais do que outras para cada espécie.
+**1. Cada variável recebe uma nota de 0 a 100.** É 100 no centro do intervalo e desce de forma proporcional até 0 nos limites. Fora do intervalo, é 0.
 
-### A nota de uma variável
+`nota = (1 - distância ao centro / metade do intervalo) × 100`
 
-A função `nota(valor, minimo, maximo)` usa três conceitos:
-
-- **centro**: o ponto a meio do intervalo ideal (o melhor valor possível).
-- **distância**: a que distância do centro está o valor medido.
-- **raio**: a distância do centro até ao limite do intervalo, ou seja, metade da largura total.
-
-A conta é `nota = (1 - distância / raio) × 100`, e nunca fica abaixo de 0.
-
-Exemplo com a temperatura do robalo (ideal entre 12 °C e 20 °C, centro a 16 °C, raio de 4):
-
-| Temperatura da água | Distância ao centro | Nota |
+| Temperatura da água | Distância ao centro (16 °C) | Nota |
 |---|---|---|
 | 16 °C | 0 | 100 |
 | 19 °C | 3 | 25 |
 | 20 °C (limite) | 4 | 0 |
 | 22 °C (fora) | 6 | 0 |
 
-Se o intervalo for um único valor (mínimo igual ao máximo), a nota é 100 só se o valor for exatamente esse, e 0 caso contrário.
+**2. As notas juntam-se numa média ponderada.** Cada espécie tem os seus pesos, que têm de somar 1. No robalo, a ondulação é o que mais conta:
 
-### Os pesos
+| Variável | Nota | Peso | Contributo |
+|---|---|---|---|
+| Temperatura da água | 25 | 0,25 | 6,25 |
+| Vento | 80 | 0,30 | 24 |
+| Ondulação | 60 | 0,45 | 27 |
+| **Índice** | | **1** | **57,25** |
 
-Cada espécie tem um peso por variável (temperatura, vento, ondulação), e **os pesos têm de somar 1**. O programa recusa criar uma espécie cujos pesos não somem 1, para não dar resultados errados em silêncio.
+## Como correr
 
-O índice final é a soma de cada nota multiplicada pelo seu peso. Por exemplo, com notas de 25 (temperatura), 27 (vento) e 0 (ondulação) e pesos de 0.25, 0.30 e 0.45:
+Precisas de Python 3.12 ou superior.
 
-`25 × 0.25 + 27 × 0.30 + 0 × 0.45 = 14.35`
+```bash
+git clone https://github.com/Jo-Oliveira/Reponta.git
+cd Reponta
 
-Os pesos que uso hoje são **valores provisórios**, escolhidos por mim. Não vêm de um estudo científico.
+python -m venv .venv
+source .venv/bin/activate        # em fish: source .venv/bin/activate.fish
+pip install -r requirements.txt
 
-## Estrutura do projeto
+python main.py                   # demonstração no terminal
+```
+
+Para correr os testes e o linter:
+
+```bash
+pip install pytest ruff
+pytest
+ruff check .
+```
+
+## Estrutura
 
 ```
 src/
   models.py        # Peixe, LocalPesca e Condicoes
-  databases.py     # os peixes e os locais de pesca
-  recomendacao.py  # nota() e indice(): o motor de pontuação
-  services.py      # ligação à API do tempo
+  databases.py     # 8 espécies e 6 locais de pesca
+  recomendacao.py  # motor de cálculo: nota() e indice()
+  services.py      # ligação à API Open-Meteo
 tests/             # testes com Pytest
-main.py            # exemplo de utilização
+docs/              # documentação do projeto
+main.py            # demonstração no terminal
 ```
 
-## Como correr
+## Documentação
 
-Precisas de Python 3.11 ou superior.
+Os documentos estão na pasta [`docs`](docs/README.md). Para começar:
 
-```bash
-git clone https://github.com/Jo-Oliveira/pesca-app.git
-cd pesca-app
-
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-python main.py     # corre o exemplo
-pytest             # corre os testes
-```
-
-## Qualidade do código
-
-- Testes com **Pytest**, incluindo os casos-limite da função `nota()` (centro, limites, fora do intervalo e intervalo de um só valor).
-- **Ruff** para verificar o estilo do código.
-- **GitHub Actions** corre o `ruff` e o `pytest` em cada `push`.
-
-## Estado do projeto e próximos passos
-
-- [x] Nota por variável (`nota()`) com testes
-- [x] Índice com média ponderada (`indice()`) e validação dos pesos
-- [x] Pipeline de CI
-- [ ] Ligar a API do tempo para usar dados reais
-- [ ] Mais variáveis: pressão barométrica, maré, hora do dia
-- [ ] Docker
-- [ ] Interface de saída (CLI ou API)
+- [Visão](docs/visao.md): o problema e o âmbito
+- [Requisitos](docs/requisitos.md): o que o sistema tem de fazer
+- [Rastreabilidade](docs/rastreabilidade.md): que código e que testes cumprem cada requisito
+- [Processo](docs/processo.md): como o projeto é desenvolvido
 
 ## Limitações
 
-- Os pesos e os intervalos ideais de cada espécie são estimativas minhas e podem estar errados.
-- A fase da lua é muito usada pelos pescadores, mas a evidência científica é fraca, por isso terá um peso baixo quando for incluída.
-- Por agora o índice só usa temperatura da água, vento e ondulação.
+- Os intervalos ideais e os pesos são estimativas minhas, ainda sem validação científica. O índice é uma orientação, não uma garantia.
+- Os tamanhos mínimos estão em revisão. Antes de ficares com um peixe, confirma sempre a tabela oficial da [DGRM](https://www.dgrm.pt/especies).
+- O índice não avalia a segurança. Consulta os avisos do [IPMA](https://www.ipma.pt) antes de ires para a costa.
+
+## Autor
+
+João Oliveira, [@Jo-Oliveira](https://github.com/Jo-Oliveira)
+
+Dados meteorológicos e marítimos: [Open-Meteo](https://open-meteo.com)
